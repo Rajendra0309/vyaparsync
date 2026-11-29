@@ -55,3 +55,10 @@
 * **Cause in simple words:** Prisma creates AI skills folders (`.agents`, `.claude`, `.windsurf`) that are not part of our actual project code.
 * **Fix:** Add those folders to the root `.gitignore`, then `git add` only real project files.
 * **Lesson:** `git status` is not an error, it is a list. Never run `git add .` without checking it first.
+
+## Error 7 - Rate-limit option spelling mistake
+* **Date:** 2026-11-29
+* **Error:** `ValidationError: Unexpected configuration option: windowsMs`
+* **Cause in simple words:** I typed `windowsMs`. The correct option is `windowMs`.
+* **Fix:** Remove the extra `s` in `app.js` line 11, then restart the server.
+* **Lesson:** Library option names must be exact. One extra letter can stop the server at startup.
