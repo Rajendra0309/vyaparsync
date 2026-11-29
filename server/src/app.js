@@ -18,6 +18,9 @@ app.use("/api/auth", authLimiter);
 const authRoutes = require("./routes/auth");
 app.use("/api/auth", authRoutes);
 
+const productRoutes = require("./routes/product");
+app.use("/api/products", productRoutes);
+
 app.get("/health", (req, res) => {
     res.json({status: "ok", message: "VyaparSync server is running"});
 });
