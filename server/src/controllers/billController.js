@@ -1,5 +1,8 @@
 const prisma = require("../config/prisma");
 const Product = require("../models/Product");
+const { generateBillPdf } = require("../utils/billPdf");
+const { getTransporter } = require("../utils/mailer");
+const nodemailer = require("nodemailer");
 
 const createBill = async (req, res) => {
     const { items } = req.body;
@@ -64,4 +67,29 @@ const getBills = async (req, res) => {
     res.json({ total, page: Number(page), bills });
 };
 
-module.exports = { createBill, getBills };
+const getBillReceipt = async (req, res) => {
+    const bill = await prisma.bill.findUnique({
+        where: { id: req.params.id },
+        include: { items: true },
+    });
+    if (!bill) return res.status(404).json({ message: "Bill not found" });
+
+    const pdfBuffer = await generateBillPdf(bill);
+
+    const transporter = await getTransporter();
+    const info = await transporter.sendMail({
+        from: '"VyaparSync" <shop@vyaparsync.local>',
+        to: "customer@test.com",
+        subject: `Your bill ${bill.billNumber}`,
+        text: `Total: Rs ${bill.totalAmount}`,
+        attachments: [{ filename: `${bill.billNumber}.pdf`, content: pdfBuffer }],
+    });
+
+    console.log("Email preview:", nodemailer.getTestMessageUrl(info));
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename=${bill.billNumber}.pdf`);
+    res.send(pdfBuffer);
+};
+
+module.exports = { createBill, getBills, getBillReceipt };
