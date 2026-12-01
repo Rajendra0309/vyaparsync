@@ -62,3 +62,8 @@
 * **Cause in simple words:** I typed `windowsMs`. The correct option is `windowMs`.
 * **Fix:** Remove the extra `s` in `app.js` line 11, then restart the server.
 * **Lesson:** Library option names must be exact. One extra letter can stop the server at startup.
+
+Error: P1012 - relation field `user` on model `Bill` is missing an opposite relation field on model `User`
+Cause: Prisma relations are two-way, Bill pointed to User but User had no bills field
+Fix: Add `bills Bill[]` to User model, run migrate again
+Lesson: Every @relation needs a field on both models

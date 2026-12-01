@@ -19,4 +19,32 @@ model User {
   password  String
   role      Role     @default(STAFF)
   createdAt DateTime @default(now())
+  bills     Bill[]
+}
+
+enum BillStatus {
+  PAID
+  CANCELLED
+}
+
+model Bill {
+  id          String     @id @default(uuid())
+  billNumber  String     @unique
+  userId      String
+  totalAmount Decimal    @db.Decimal(10, 2)
+  status      BillStatus @default(PAID)
+  items       BillItem[]
+  createdAt   DateTime   @default(now())
+  user        User       @relation(fields: [userId], references: [id])
+}
+
+model BillItem {
+  id          String  @id @default(uuid())
+  billId      String
+  productId   String
+  productName String
+  price       Decimal @db.Decimal(10, 2)
+  quantity    Int
+  subtotal    Decimal @db.Decimal(10, 2)
+  bill        Bill    @relation(fields: [billId], references: [id])
 }
