@@ -67,3 +67,8 @@ Error: P1012 - relation field `user` on model `Bill` is missing an opposite rela
 Cause: Prisma relations are two-way, Bill pointed to User but User had no bills field
 Fix: Add `bills Bill[]` to User model, run migrate again
 Lesson: Every @relation needs a field on both models
+
+Error: BulkError: products.bulkAdd(): 2 of 2 operations failed. Key already exists
+Cause: bulkAdd fails if the key already exists in IndexedDB, and React StrictMode runs the effect twice in dev
+Fix: Use bulkPut instead of clear + bulkAdd - bulkPut adds or updates safely
+Lesson: bulkAdd = add only, bulkPut = add or update. For syncing, always use bulkPut.

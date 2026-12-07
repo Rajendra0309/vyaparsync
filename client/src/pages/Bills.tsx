@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import api from "../api";
+import { db } from "../db/localDb";
+import { getLocalProducts, saveProductsLocally, queueBill, syncOutbox } from "../db/sync";
 
 type Product = {
     _id: string;
@@ -17,20 +19,47 @@ export default function Bills() {
     const [products, setProducts] = useState<Product[]>([]);
     const [cart, setCart] = useState<CartItem[]>([]);
     const [bill, setBill] = useState<any>(null);
+    const [isOnline, setIsOnline] = useState(navigator.onLine);
 
     useEffect(() => {
         const load = async () => {
-            const res = await api.get("/products?limit=100");
-            setProducts(res.data.products);
+            try {
+                const res = await api.get("/products?limit=100");
+                setProducts(res.data.products);
+                await saveProductsLocally(res.data.products);
+                setIsOnline(true);
+
+                await syncOutbox();
+
+                const fresh = await api.get("/products?limit=100");
+                setProducts(fresh.data.products);
+                await saveProductsLocally(fresh.data.products);
+            } catch (err) {
+                setIsOnline(false);
+                const local = await getLocalProducts();
+                setProducts(local);
+            }
         };
         load();
+
+        const handleOnline = () => {
+            setIsOnline(true);
+            syncOutbox();
+        };
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener("online", handleOnline);
+        window.addEventListener("offline", handleOffline);
+        return () => {
+            window.removeEventListener("online", handleOnline);
+            window.removeEventListener("offline", handleOffline);
+        };
     }, []);
 
     const addToCart = (product: Product) => {
         setCart((prev) => {
             const found = prev.find((i) => i.product._id === product._id);
             if (found) {
-                return prev.map((i) => 
+                return prev.map((i) =>
                     i.product._id === product._id ? { ...i, quantity: i.quantity + 1 } : i
                 );
             }
@@ -41,10 +70,17 @@ export default function Bills() {
     const total = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
     const createBill = async () => {
-        const res = await api.post("/bills", {
-            items: cart.map((i) => ({ productId: i.product._id, quantity: i.quantity })),
-        });
-        setBill(res.data);
+        const items = cart.map((i) => ({ productId: i.product._id, quantity: i.quantity }));
+        if (isOnline) {
+            const res = await api.post("/bills", { items });
+            setBill(res.data);
+        } else {
+            await queueBill(items);
+            setBill({ billNumber: "OFFLINE-SAVED", totalAmount: total });
+            for (const i of cart) {
+                await db.products.update(i.product._id, { stock: i.product.stock - i.quantity });
+            }
+        }
         setCart([]);
     };
 
@@ -60,6 +96,7 @@ export default function Bills() {
     return (
         <div className="p-6">
             <h1 className="text-2xl font-bold mb-4">Create Bill</h1>
+            <p>{isOnline ? "🟢 Online" : "🔴 Offline — bills will sync when online"}</p>
             <div className="grid grid-cols-2 gap-6">
                 <div>
                     <h2 className="font-bold mb-2">Products</h2>
@@ -83,7 +120,11 @@ export default function Bills() {
                     {bill && (
                         <div className="mt-4 border p-3">
                             <p>Bill created: {bill.billNumber} - Rs {bill.totalAmount}</p>
-                            <button className="bg-black text-white px-3 py-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
+                            {bill.billNumber !== "OFFLINE-SAVED" ? (
+                                <button className="bg-black text-white px-3 px-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
+                            ) : (
+                                <p className="mt-2">PDF will be available after sync when online</p>
+                            )}
                         </div>
                     )}
                 </div>
