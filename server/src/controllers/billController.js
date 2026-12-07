@@ -3,6 +3,7 @@ const Product = require("../models/Product");
 const { generateBillPdf } = require("../utils/billPdf");
 const { getTransporter } = require("../utils/mailer");
 const nodemailer = require("nodemailer");
+const { getIO } = require("../socket");
 
 const createBill = async (req, res) => {
     const { items } = req.body;
@@ -47,9 +48,10 @@ const createBill = async (req, res) => {
     });
 
     for (const item of billItems) {
-        await Product.findByIdAndUpdate(item.productId, {
+        const updated = await Product.findByIdAndUpdate(item.productId, {
             $inc: { stock: -item.quantity, version: 1 },
-        });
+        }, { returnDocument: "after" });
+        getIO().emit("stock-updated", { productId: item.productId, stock: updated.stock });
     }
     res.status(201).json(bill);
 };

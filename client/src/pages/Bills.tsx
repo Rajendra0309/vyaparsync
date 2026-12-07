@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../api";
 import { db } from "../db/localDb";
 import { getLocalProducts, saveProductsLocally, queueBill, syncOutbox } from "../db/sync";
+import { socket } from "../socket";
 
 type Product = {
     _id: string;
@@ -49,9 +50,16 @@ export default function Bills() {
         const handleOffline = () => setIsOnline(false);
         window.addEventListener("online", handleOnline);
         window.addEventListener("offline", handleOffline);
+
+        socket.on("stock-updated", ({ productId, stock }) => {
+            setProducts((prev) =>
+            prev.map((p) => (p._id === productId ? { ...p, stock } : p))
+            );
+        });
         return () => {
             window.removeEventListener("online", handleOnline);
             window.removeEventListener("offline", handleOffline);
+            socket.off("stock-updated");
         };
     }, []);
 
