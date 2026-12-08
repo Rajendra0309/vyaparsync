@@ -4,6 +4,7 @@ const { generateBillPdf } = require("../utils/billPdf");
 const { getTransporter } = require("../utils/mailer");
 const nodemailer = require("nodemailer");
 const { getIO } = require("../socket");
+const redis = require("../config/redis");
 
 const createBill = async (req, res) => {
     const { items } = req.body;
@@ -61,6 +62,10 @@ const createBill = async (req, res) => {
         }, { returnDocument: "after" });
         getIO().emit("stock-updated", { productId: item.productId, stock: updated.stock, version: updated.version });
     }
+
+    const keys = await redis.keys("products:*");
+    if (keys.length) await redis.del(...keys);
+    
     res.status(201).json(bill);
 };
 

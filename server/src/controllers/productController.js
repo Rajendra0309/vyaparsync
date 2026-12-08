@@ -1,12 +1,20 @@
 const Product = require("../models/Product");
+const redis = require("../config/redis");
 
 const createProduct = async (req, res) => {
     const product = await Product.create(req.body);
+    const keys = await redis.keys("products:*");
+    if (keys.length) await redis.del(...keys);
     res.status(201).json(product);
 };
 
 const getProducts = async (req, res) => {
     const { q, category, page = 1, limit = 10, sort = "-createdAt" } = req.query;
+    const cachekey = `products:page=${page}:limit=${limit}:q=${q || ""}:category=${category || ""}:sort=${sort}`;
+    const cached = await redis.get(cachekey);
+    if (cached) {
+        return res.json(JSON.parse(cached));
+    }
     const filter = { isActive: true };
     if (q) filter.name = { $regex: q, $options: "i" };
     if (category) filter.category = category;
@@ -14,6 +22,8 @@ const getProducts = async (req, res) => {
     const skip = (page - 1) * limit;
     const products = await Product.find(filter).sort(sort).skip(skip).limit(Number(limit));
     const total = await Product.countDocuments(filter);
+
+    await redis.setex(cachekey, 60, JSON.stringify({ total, page: Number(page), totalPages: Math.ceil(total / limit), products }));
 
     res.json({ total, page: Number(page), totalPages: Math.ceil(total / limit), products });
 };
@@ -31,12 +41,18 @@ const updateProduct = async (req, res) => {
         { new: true, runValidators: true }
     );
     if (!product) return res.status(404).json({ message: "Product not found" });
+
+    const keys = await redis.keys("products:*");
+    if (keys.length) await redis.del(...keys);
     res.json(product);
 };
 
 const deleteProduct = async (req, res) => {
     const product = await Product.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
     if (!product) return res.status(404).json({ message: "Product not found" });
+
+    const keys = await redis.keys("products:*");
+    if (keys.length) await redis.del(...keys);
     res.json({ message: "Product deactivated" });
 };
 
