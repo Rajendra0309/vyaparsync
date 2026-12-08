@@ -29,7 +29,12 @@ export const syncOutbox = async () => {
             try {
                 await api.post("/bills", item.payload);
                 await db.outbox.delete(item.id!);
-            } catch (err) {
+            } catch (err: any) {
+                if (err.response?.status === 409) {
+                    console.log("Conflict - bill discarded, please create it again", err.response.data);
+                    await db.outbox.delete(item.id!);
+                    continue;
+                }
                 console.log("Sync failed for one bill, will retry later", err);
                 break;
             }

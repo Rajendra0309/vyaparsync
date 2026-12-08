@@ -22,6 +22,14 @@ const createBill = async (req, res) => {
         if (product.stock < item.quantity) {
             return res.status(400).json({ message: `Not enough stock for ${product.name}` });
         }
+        if (item.version !== undefined && item.version !== product.version) {
+            return res.status(409).json({
+                message: `Conflict for ${product.name}: stock changed, please reload`,
+                productId: product._id.toString(),
+                serverVersion: product.version,
+                serverStock: product.stock,
+            });
+        }
         const subtotal = product.price * item.quantity;
         total += subtotal;
         billItems.push({
@@ -51,7 +59,7 @@ const createBill = async (req, res) => {
         const updated = await Product.findByIdAndUpdate(item.productId, {
             $inc: { stock: -item.quantity, version: 1 },
         }, { returnDocument: "after" });
-        getIO().emit("stock-updated", { productId: item.productId, stock: updated.stock });
+        getIO().emit("stock-updated", { productId: item.productId, stock: updated.stock, version: updated.version });
     }
     res.status(201).json(bill);
 };

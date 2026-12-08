@@ -9,6 +9,7 @@ type Product = {
     name: string;
     price: number;
     stock: number;
+    version: number;
 };
 
 type CartItem = {
@@ -51,9 +52,9 @@ export default function Bills() {
         window.addEventListener("online", handleOnline);
         window.addEventListener("offline", handleOffline);
 
-        socket.on("stock-updated", ({ productId, stock }) => {
+        socket.on("stock-updated", ({ productId, stock, version }) => {
             setProducts((prev) =>
-            prev.map((p) => (p._id === productId ? { ...p, stock } : p))
+            prev.map((p) => (p._id === productId ? { ...p, stock, version } : p))
             );
         });
         return () => {
@@ -78,10 +79,21 @@ export default function Bills() {
     const total = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
     const createBill = async () => {
-        const items = cart.map((i) => ({ productId: i.product._id, quantity: i.quantity }));
+        const items = cart.map((i) => ({ productId: i.product._id, quantity: i.quantity, version: i.product.version }));
         if (isOnline) {
-            const res = await api.post("/bills", { items });
-            setBill(res.data);
+            try {
+                const res = await api.post("/bills", { items });
+                setBill(res.data);
+            } catch (err: any) {
+                if (err.response?.status === 409) {
+                    alert(err.response.data.message);
+                    const fresh = await api.get("/products?limit=100");
+                    setProducts(fresh.data.products);
+                    await saveProductsLocally(fresh.data.products);
+                } else {
+                    throw err;
+                }
+            }
         } else {
             await queueBill(items);
             setBill({ billNumber: "OFFLINE-SAVED", totalAmount: total });
