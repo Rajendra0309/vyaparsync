@@ -24,7 +24,7 @@
 
 ## Error 3 - Prisma 8 `init` flag not available
 * **Date:** 2026-11-27
-* **Error:** `` `--datasource-provider` on `prisma init` is a Prisma 7 flag and is not available in Prisma 8 ``
+* **Error:** `--datasource-provider` on `prisma init` is a Prisma 7 flag and is not available in Prisma 8
 * **Cause in simple words:** npm installed latest Prisma 8, but the command was for Prisma 7. Prisma 8 changed init to `prisma orm init`.
 * **Fix:** Pin Prisma to v7: `npm uninstall prisma @prisma/client`, then `npm install --save-dev prisma@7` and `npm install @prisma/client@7`. Then `npx prisma init` works.
 * **Lesson:** Always check the major version when a CLI command fails. Pin the version we learn with.
@@ -56,6 +56,8 @@
 * **Fix:** Add those folders to the root `.gitignore`, then `git add` only real project files.
 * **Lesson:** `git status` is not an error, it is a list. Never run `git add .` without checking it first.
 
+---
+
 ## Error 7 - Rate-limit option spelling mistake
 * **Date:** 2026-11-29
 * **Error:** `ValidationError: Unexpected configuration option: windowsMs`
@@ -63,12 +65,61 @@
 * **Fix:** Remove the extra `s` in `app.js` line 11, then restart the server.
 * **Lesson:** Library option names must be exact. One extra letter can stop the server at startup.
 
-Error: P1012 - relation field `user` on model `Bill` is missing an opposite relation field on model `User`
-Cause: Prisma relations are two-way, Bill pointed to User but User had no bills field
-Fix: Add `bills Bill[]` to User model, run migrate again
-Lesson: Every @relation needs a field on both models
+---
 
-Error: BulkError: products.bulkAdd(): 2 of 2 operations failed. Key already exists
-Cause: bulkAdd fails if the key already exists in IndexedDB, and React StrictMode runs the effect twice in dev
-Fix: Use bulkPut instead of clear + bulkAdd - bulkPut adds or updates safely
-Lesson: bulkAdd = add only, bulkPut = add or update. For syncing, always use bulkPut.
+## Error 8 - Prisma relation field missing
+* **Date:** 2026-12-01
+* **Error:** `P1012 - relation field user on model Bill is missing an opposite relation field on model User`
+* **Cause in simple words:** Prisma relations are two-way. `Bill` pointed to `User`, but `User` had no `bills` field.
+* **Fix:** Add `bills Bill[]` to the `User` model, then run the migration again.
+* **Lesson:** Every `@relation` needs a field on both models.
+
+---
+
+## Error 9 - IndexedDB bulk insert key already exists
+* **Date:** 2026-12-05
+* **Error:** `BulkError: products.bulkAdd(): 2 of 2 operations failed. Key already exists`
+* **Cause in simple words:** `bulkAdd` fails if the key already exists in IndexedDB. React StrictMode also runs the effect twice in development.
+* **Fix:** Replace `clear() + bulkAdd()` with `bulkPut()` because `bulkPut()` safely adds or updates records.
+* **Lesson:** `bulkAdd` only adds records; `bulkPut` adds or updates records. Use `bulkPut` for syncing.
+
+---
+
+## Error 10 - Jest crashes on `pdfkit` / `fontkit`
+* **Date:** 2026-12-10
+* **Error:** `Must use import to load ES Module: node_modules/fontkit/dist/node/index.js`
+* **Cause in simple words:** `pdfkit` depends on `fontkit`, which uses ES modules. Node can run it in the server, but Jest uses CommonJS and cannot load it with `require()`.
+* **Fix:** Mock the PDF utility in `src/tests/api.test.js` so `pdfkit` never loads:
+  ```js
+  jest.mock("../utils/billPdf", () => ({
+    generateBillPdf: jest.fn(async () => Buffer.from("fake pdf"))
+  }));
+  ```
+* **Lesson:** Tests do not need a real PDF. Mock heavy or ES-module-only dependencies and test only the behavior under test.
+
+---
+
+## Error 11 - Login test returns 500 instead of 401
+* **Date:** 2026-12-10
+* **Error:** `SASL: SCRAM-SERVER-FIRST-MESSAGE: client password must be a string`
+* **Cause in simple words:** When Jest loads `app.js` directly, `server.js` never runs, so `require("dotenv").config()` never runs and `DATABASE_URL` is empty.
+* **Fix:** Add `require("dotenv").config();` as the first line of `src/tests/api.test.js`, before any other `require`.
+* **Lesson:** `.env` is only loaded where `dotenv.config()` is called. A test that skips `server.js` must load it itself.
+
+---
+
+## Error 12 - Wrong-password login response code is wrong
+* **Date:** 2026-12-10
+* **Error:** `return res.json(401).json({ message: "Invalid email or password" });`
+* **Cause in simple words:** `res.json(401)` sends `401` as the response body, then calling `.json()` again crashes. The crash was hidden by the earlier database configuration error.
+* **Fix:** Change the code to `return res.status(401).json({ message: "Invalid email or password" });`.
+* **Lesson:** Fix the first crash, re-run the tests, and the next hidden bug becomes visible.
+
+---
+
+## Error 13 - Jest does not exit after tests
+* **Date:** 2026-12-10
+* **Error:** `Jest did not exit one second after the test run has completed`
+* **Cause in simple words:** Redis, MongoDB, and Prisma connections remain open after tests finish, so Jest continues waiting.
+* **Fix:** Disconnect MongoDB, Redis, and Prisma in `afterAll()`, and use `"test": "jest --runInBand --forceExit"` in `package.json`.
+* **Lesson:** Always close database connections in tests or Jest will hang during exit.

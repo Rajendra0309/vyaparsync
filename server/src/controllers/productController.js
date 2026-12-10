@@ -3,8 +3,10 @@ const redis = require("../config/redis");
 
 const createProduct = async (req, res) => {
     const product = await Product.create(req.body);
+
     const keys = await redis.keys("products:*");
     if (keys.length) await redis.del(...keys);
+
     res.status(201).json(product);
 };
 
@@ -44,6 +46,7 @@ const updateProduct = async (req, res) => {
 
     const keys = await redis.keys("products:*");
     if (keys.length) await redis.del(...keys);
+
     res.json(product);
 };
 
@@ -53,6 +56,7 @@ const deleteProduct = async (req, res) => {
 
     const keys = await redis.keys("products:*");
     if (keys.length) await redis.del(...keys);
+    
     res.json({ message: "Product deactivated" });
 };
 
