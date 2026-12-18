@@ -123,3 +123,28 @@
 * **Cause in simple words:** Redis, MongoDB, and Prisma connections remain open after tests finish, so Jest continues waiting.
 * **Fix:** Disconnect MongoDB, Redis, and Prisma in `afterAll()`, and use `"test": "jest --runInBand --forceExit"` in `package.json`.
 * **Lesson:** Always close database connections in tests or Jest will hang during exit.
+
+## Error 14 - Swagger login route not showing
+* **Date:** 2026-12-18
+* **Error:** `/api/auth/login` written in the Swagger comment without a colon at the end
+* **Cause in simple words:** Swagger reads the comment as YAML. A route path must end with `:` like `/api/auth/login:`, otherwise Swagger cannot parse it and the route does not show in the docs page.
+* **Fix:** Change `* /api/auth/login` to `* /api/auth/login:` in `src/routes/auth.js`.
+* **Lesson:** In Swagger comments, indentation and the colon after the path both matter. One missing colon hides the whole API.
+
+---
+
+## Error 15 - `modules.exports` spelling mistake in `swagger.js`
+* **Date:** 2026-12-18
+* **Error:** `ReferenceError: modules is not defined`
+* **Cause in simple words:** I typed `modules.exports` in `src/config/swagger.js`. Node only knows `module.exports`, there is no `modules` variable.
+* **Fix:** Change `modules.exports = swaggerJsdoc(options);` to `module.exports = swaggerJsdoc(options);`.
+* **Lesson:** `module.exports` is a fixed Node keyword. One extra letter crashes the server at startup.
+
+---
+
+## Error 16 - Swagger Execute gives Failed to fetch
+* **Date:** 2026-12-18
+* **Error:** Swagger UI shows `Failed to fetch. Possible Reasons: CORS, Network Failure` when clicking Execute, even though the docs page loads and the server does not crash.
+* **Cause in simple words:** The docs page was opened through the frontend at `http://localhost:5173`, but Swagger was told to call `http://localhost:5000` directly. The browser treats 5173 and 5000 as different origins and blocks the request. Helmet's default Content-Security-Policy also breaks Swagger UI.
+* **Fix:** In `src/config/swagger.js`, change `servers: [{ url: "http://localhost:5000" }]` to `servers: [{ url: "/" }]` so Swagger calls the same host the page was opened from. In `src/app.js`, use `app.use(helmet({ contentSecurityPolicy: false }));` and `app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5000"] }));`.
+* **Lesson:** Failed to fetch in Swagger is a generic message. Check the page origin, the Swagger server URL, CORS origins, and Helmet CSP together—the real reason is in the browser Console / Network tab, not in Swagger's message.
