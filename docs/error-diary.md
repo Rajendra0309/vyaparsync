@@ -148,3 +148,21 @@
 * **Cause in simple words:** The docs page was opened through the frontend at `http://localhost:5173`, but Swagger was told to call `http://localhost:5000` directly. The browser treats 5173 and 5000 as different origins and blocks the request. Helmet's default Content-Security-Policy also breaks Swagger UI.
 * **Fix:** In `src/config/swagger.js`, change `servers: [{ url: "http://localhost:5000" }]` to `servers: [{ url: "/" }]` so Swagger calls the same host the page was opened from. In `src/app.js`, use `app.use(helmet({ contentSecurityPolicy: false }));` and `app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5000"] }));`.
 * **Lesson:** Failed to fetch in Swagger is a generic message. Check the page origin, the Swagger server URL, CORS origins, and Helmet CSP together—the real reason is in the browser Console / Network tab, not in Swagger's message.
+
+---
+
+## Error 17 - Real secrets in `docker-compose.yml` in a public repo
+* **Date:** 2026-12-18
+* **Error:** Real Postgres password and JWT secret written directly in `docker-compose.yml`, and the GitHub repo is already public.
+* **Cause in simple words:** Anyone can open a public repo and read every committed file. A secret in a committed file is not secret anymore, even if I remove it in the next commit, because Git history keeps the old version.
+* **Fix:** In `docker-compose.yml`, use variables `${POSTGRES_PASSWORD}` and `${JWT_SECRET}`. Keep real values only in a root `.env` file that is in `.gitignore`. Commit only `.env.example` with fake values. Check with `git status` and `git ls-files | grep -E '(^|/)\.env$'` that no `.env` is tracked. Change the old secrets because they are already public.
+* **Lesson:** Committed file = public file. Secrets go in `.env` only, never in code, compose files, or Docker images.
+
+---
+
+## Error 18 - Prisma Client not found inside Docker
+* **Date:** 2026-12-18
+* **Error:** `Error: Cannot find module '.prisma/client/default'` when server container starts
+* **Cause in simple words:** Prisma Client is generated code inside `node_modules/.prisma`. Docker excluded `node_modules` and used `npm install --omit=dev`, so the Prisma CLI was skipped and the client was never generated inside the image.
+* **Fix:** In `server/Dockerfile`, add `RUN apk add --no-cache openssl libc6-compat`, use `npm install` without `--omit=dev`, and add `RUN npx prisma generate` after copying the code.
+* **Lesson:** Generated code must be generated again inside Docker. If it only exists in local `node_modules`, the container will not have it.
