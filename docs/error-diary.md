@@ -173,3 +173,19 @@
 * **Cause in simple words:** Razorpay keys were in `server/.env`, but `.env` is not copied into the Docker container. Docker Compose only passes variables listed in `docker-compose.yml`, and Razorpay keys were not in that list, so `process.env.RAZORPAY_KEY_ID` was empty inside Docker.
 * **Fix:** Add real test keys to root `.env`, add `RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}` and `RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}` to `server` `environment` in `docker-compose.yml`, and fake values to `.env.example`. Restart with `docker compose down` and `docker compose up`; no rebuild is needed for an environment-variable change.
 * **Lesson:** Every new environment variable must be added in 3 places: `server/.env` for local development, root `.env` plus `docker-compose.yml` variables for Docker, and `.env.example` with fake values for GitHub.
+
+---
+
+## Error 20 - Razorpay `key_id` mandatory in CI tests
+* **Date:** 2026-12-21
+* **Error:** `CI npm test` fails with `key_id or oauthToken is mandatory at src/config/razorpay.js`; the test suite fails to run and 0 tests run.
+* **Cause in simple words:** GitHub Actions has no `.env` file, and `ci.yml` does not include the Razorpay keys. Importing `app.js` loads payment routes, which creates the Razorpay client immediately and crashes without a key.
+* **Fix:** Add throwaway CI-only values `RAZORPAY_KEY_ID: rzp_test_ci_only` and `RAZORPAY_KEY_SECRET: ci-only-secret` to the `env:` block in `.github/workflows/ci.yml`. Real keys stay in `.env` only.
+* **Lesson:** Every new environment variable must be added in all environments: local `server/.env`, Docker root `.env` plus Compose, CI `ci.yml` with throwaway values, and `.env.example` with fake values. Missing one breaks that environment only.
+
+## Error 21 - Redis host written as a string
+* **Date:** 2026-12-21
+* **Error:** Redis error: `getaddrinfo ENOTFOUND process.env.REDIS_HOST || localhost` and `GET /api/products` returns `500 MaxRetriesPerRequestError`
+* **Cause in simple words:** In `src/config/redis.js`, the host was written as `"process.env.REDIS_HOST || localhost"` with quotes around the whole expression, so Redis tried to find a computer with that literal name. The health route still worked because it does not use Redis, but the products route uses Redis cache first and crashed with no fallback.
+* **Fix:** Change to `host: process.env.REDIS_HOST || "localhost",`—code outside quotes, only the fallback word inside quotes. Rebuild the Docker image with `docker compose up --build`.
+* **Lesson:** Quotes turn code into plain text. Read the error hostname carefully—if it shows your code as text, quotes are in the wrong place.

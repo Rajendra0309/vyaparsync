@@ -39,6 +39,8 @@ jobs:
       MONGO_URI: mongodb://localhost:27017/vyaparsync
       JWT_SECRET: ci-test-secret
       REDIS_HOST: localhost
+      RAZORPAY_KEY_ID: rzp_test_ci_only
+      RAZORpAY_KEY_SECRET: ci-only-secret
 
     steps:
       - uses: actions/checkout@v4

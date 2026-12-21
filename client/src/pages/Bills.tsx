@@ -113,6 +113,33 @@ export default function Bills() {
         a.click();
     };
 
+    const payBill = async () => {
+        const res = await api.post("/payments/create-order", { billId: bill.id });
+        const { orderId, amount, keyId } = res.data;
+        
+        const options = {
+            key: keyId,
+            amount,
+            currency: "INR",
+            name: "VyaparSync",
+            description: `Payment for ${bill.billNumber}`,
+            order_id: orderId,
+            handler: async (response: any) => {
+                const verifyRes = await api.post("/payments/verify", {
+                    billId: bill.id,
+                    razorpay_order_id: response.razorpay_order_id,
+                    razorpay_payment_id: response.razorpay_payment_id,
+                    razorpay_signature: response.razorpay_signature,
+                });
+                alert(verifyRes.data.message);
+                setBill(verifyRes.data.bill);
+            },
+        };
+
+        const rzp = new (window as any).Razorpay(options);
+        rzp.open();
+    };
+
     return (
         <div className="p-6">
             <h1 className="text-2xl font-bold mb-4">Create Bill</h1>
@@ -141,7 +168,11 @@ export default function Bills() {
                         <div className="mt-4 border p-3">
                             <p>Bill created: {bill.billNumber} - Rs {bill.totalAmount}</p>
                             {bill.billNumber !== "OFFLINE-SAVED" ? (
-                                <button className="bg-black text-white px-3 px-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
+                                <>
+                                    <button className="bg-black text-white px-3 py-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
+                                    <button className="bg-green-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={payBill}>Pay Online</button>
+                                </>
+                                
                             ) : (
                                 <p className="mt-2">PDF will be available after sync when online</p>
                             )}
