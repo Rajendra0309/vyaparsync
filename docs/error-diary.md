@@ -166,3 +166,10 @@
 * **Cause in simple words:** Prisma Client is generated code inside `node_modules/.prisma`. Docker excluded `node_modules` and used `npm install --omit=dev`, so the Prisma CLI was skipped and the client was never generated inside the image.
 * **Fix:** In `server/Dockerfile`, add `RUN apk add --no-cache openssl libc6-compat`, use `npm install` without `--omit=dev`, and add `RUN npx prisma generate` after copying the code.
 * **Lesson:** Generated code must be generated again inside Docker. If it only exists in local `node_modules`, the container will not have it.
+
+## Error 19 - Razorpay `key_id` mandatory inside Docker
+* **Date:** 2026-12-20
+* **Error:** `Error: key_id or oauthToken is mandatory at src/config/razorpay.js`, server container exits with code 1
+* **Cause in simple words:** Razorpay keys were in `server/.env`, but `.env` is not copied into the Docker container. Docker Compose only passes variables listed in `docker-compose.yml`, and Razorpay keys were not in that list, so `process.env.RAZORPAY_KEY_ID` was empty inside Docker.
+* **Fix:** Add real test keys to root `.env`, add `RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}` and `RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}` to `server` `environment` in `docker-compose.yml`, and fake values to `.env.example`. Restart with `docker compose down` and `docker compose up`; no rebuild is needed for an environment-variable change.
+* **Lesson:** Every new environment variable must be added in 3 places: `server/.env` for local development, root `.env` plus `docker-compose.yml` variables for Docker, and `.env.example` with fake values for GitHub.
