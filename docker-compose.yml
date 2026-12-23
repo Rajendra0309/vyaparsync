@@ -39,6 +39,13 @@ services:
       - mongo
       - redis
 
+  client:
+    build: ./client
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+
 volumes:
   mongo_data:
   postgres_data:
