@@ -141,4 +141,34 @@ const cancelBill = async (req, res) => {
     res.json({ message: "Bill cancelled, stock restored", bill: cancelled });
 }
 
-module.exports = { createBill, getBills, getBillReceipt, cancelBill };
+const markBillPaid = async (req, res) => {
+    const bill = await prisma.bill.findUnique({
+        where: { id: req.params.id },
+    });
+    if (!bill) return res.status(404).json({ message: "Bill not found" });
+    if (bill.status === "PAID") {
+        return res.status(400).json({ message: "Bill already paid" });
+    }
+    if (bill.status === "CANCELLED") {
+        return res.status(400).json({ message: "Cancelled bill cannot be marked paid" });
+    }
+
+    const paid = await prisma.bill.update({
+        where: { id:bill.id },
+        data: { status: "PAID" },
+        include: { items: true },
+    });
+
+    res.json({ message: "Bill marked paid (cash)", bill: paid });
+};
+
+const getBillById = async (req, res) => {
+    const bill = await prisma.bill.findUnique({
+        where: { id: req.params.id },
+        include: { items: true },
+    });
+    if (!bill) return res.status(404).json({ message: "Bill not found" });
+    res.json(bill);
+};
+
+module.exports = { createBill, getBills, getBillReceipt, cancelBill, markBillPaid, getBillById };

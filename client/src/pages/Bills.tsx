@@ -36,6 +36,16 @@ export default function Bills() {
                 const fresh = await api.get("/products?limit=100");
                 setProducts(fresh.data.products);
                 await saveProductsLocally(fresh.data.products);
+
+                const lastBillId = localStorage.getItem("lastBillId");
+                if (lastBillId) {
+                    try {
+                        const billRes = await api.get(`/bills/${lastBillId}`);
+                        setBill(billRes.data);
+                    } catch {
+                        localStorage.removeItem("lastBillId");
+                    }
+                }
             } catch (err) {
                 setIsOnline(false);
                 const local = await getLocalProducts();
@@ -84,6 +94,7 @@ export default function Bills() {
             try {
                 const res = await api.post("/bills", { items });
                 setBill(res.data);
+                localStorage.setItem("lastBillId", res.data.id);
             } catch (err: any) {
                 if (err.response?.status === 409) {
                     alert(err.response.data.message);
@@ -114,7 +125,14 @@ export default function Bills() {
     };
 
     const payBill = async () => {
-        const res = await api.post("/payments/create-order", { billId: bill.id });
+        let res;
+        try {
+            res = await api.post("/payments/create-order", { billId: bill.id });
+        } catch (err: any) {
+            alert(err.response?.data?.message || "Payment not allowed");
+            return;
+        }
+
         const { orderId, amount, keyId } = res.data;
         
         const options = {
@@ -149,6 +167,12 @@ export default function Bills() {
         await saveProductsLocally(fresh.data.products);
     };
 
+    const markPaid = async () => {
+        const res = await api.patch(`/bills/${bill.id}/mark-paid`);
+        alert(res.data.message);
+        setBill(res.data.bill);
+    }
+
     return (
         <div className="p-6">
             <h1 className="text-2xl font-bold mb-4">Create Bill</h1>
@@ -178,11 +202,19 @@ export default function Bills() {
                             <p>Bill created: {bill.billNumber} - Rs {bill.totalAmount}</p>
                             {bill.billNumber !== "OFFLINE-SAVED" ? (
                                 <>
-                                    <button className="bg-black text-white px-3 py-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
-                                    <button className="bg-green-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={payBill}>Pay Online</button>
-                                    <button className="bg-red-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={cancelBill}>Cancel Bill</button>
+                                    {bill.status === "PENDING" && (
+                                        <>
+                                            <button className="bg-green-600 text-white px-3 py-1 rounded mt-2" onClick={payBill}>Pay Online</button>
+                                            <button className="bg-blue-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={markPaid}>Mark Paid (Cash)</button>
+                                            <button className="bg-red-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={cancelBill}>Cancel Bill</button>
+                                        </>
+                                    )}
+                                    {bill.status !== "CANCELLED" && (
+                                        <button className="bg-black text-white px-3 py-1 rounded mt-2 ml-2" onClick={downloadPdf}>Download PDF</button>
+                                    )}
+                                    {bill.status === "PAID" && <p className="mt-2 text-green-700">Paid</p>}
+                                    {bill.status === "CANCELLED" && <p className="mt-2 text-red-700">Cancelled - Stock restored</p>}
                                 </>
-                                
                             ) : (
                                 <p className="mt-2">PDF will be available after sync when online</p>
                             )}

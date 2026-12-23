@@ -7,6 +7,9 @@ const createOrder = async (req, res) => {
     const { billId } = req.body;
     const bill = await prisma.bill.findUnique({ where: { id: billId } });
     if (!bill) return res.status(404).json({ message: "Bill not found" });
+    if (bill.status !== "PENDING") {
+        return res.status(400).json({ message: `Bill is ${bill.status}, payment not allowed` });
+    }
 
     const order = await razorpay.orders.create({
         amount: Math.round(Number(bill.totalAmount) * 100),
