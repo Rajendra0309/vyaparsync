@@ -107,4 +107,38 @@ const getBillReceipt = async (req, res) => {
     res.send(pdfBuffer);
 };
 
-module.exports = { createBill, getBills, getBillReceipt };
+const cancelBill = async (req, res) => {
+    const bill = await prisma.bill.findUnique({
+        where: { id: req.params.id },
+        include: { items: true },
+    });
+    if (!bill) return res.status(404).json({ message: "Bill not found" });
+    if (bill.status === "PAID") {
+        return res.status(400).json({ message: "Paid bill cannot be cancelled" });
+    }
+    if (bill.status === "CANCELLED") {
+        return res.status(400).json({ message: "Bill already cancelled" });
+    }
+
+    const cancelled = await prisma.bill.update({
+        where: { id: bill.id },
+        data: { status: "CANCELLED" },
+        include: { items: true }, 
+    });
+
+    for (const item of bill.items) {
+        const updated = await Product.findByIdAndUpdate(item.productId, {
+            $inc: { stock: item.quantity, version: 1 },
+        }, { returnDocument: "after" });
+        if (updated) {
+            getIO().emit("stock-updated", { productId: item.productId, stock: updated.stock, version: updated.version });
+        }
+    }
+
+    const keys = await redis.keys("products:*");
+    if (keys.length) await redis.del(...keys);
+
+    res.json({ message: "Bill cancelled, stock restored", bill: cancelled });
+}
+
+module.exports = { createBill, getBills, getBillReceipt, cancelBill };

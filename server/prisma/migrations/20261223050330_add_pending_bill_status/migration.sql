@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "BillStatus" ADD VALUE 'PENDING';
+
+-- AlterTable
+ALTER TABLE "Bill" ALTER COLUMN "status" SET DEFAULT 'PENDING';

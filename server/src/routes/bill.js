@@ -1,7 +1,7 @@
 const express = require("express");
 const router = express.Router();
 const protect = require("../middlewares/auth");
-const { createBill, getBills, getBillReceipt } = require("../controllers/billController");
+const { createBill, getBills, getBillReceipt, cancelBill } = require("../controllers/billController");
 
 /**
  * @swagger
@@ -35,5 +35,6 @@ const { createBill, getBills, getBillReceipt } = require("../controllers/billCon
 router.post("/", protect, createBill);
 router.get("/", protect, getBills);
 router.get("/:id/pdf", protect, getBillReceipt);
+router.patch("/:id/cancel", protect, cancelBill);
 
 module.exports = router;

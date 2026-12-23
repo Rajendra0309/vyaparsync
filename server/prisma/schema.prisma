@@ -23,6 +23,7 @@ model User {
 }
 
 enum BillStatus {
+  PENDING
   PAID
   CANCELLED
 }
@@ -32,7 +33,7 @@ model Bill {
   billNumber  String     @unique
   userId      String
   totalAmount Decimal    @db.Decimal(10, 2)
-  status      BillStatus @default(PAID)
+  status      BillStatus @default(PENDING)
   items       BillItem[]
   createdAt   DateTime   @default(now())
   user        User       @relation(fields: [userId], references: [id])

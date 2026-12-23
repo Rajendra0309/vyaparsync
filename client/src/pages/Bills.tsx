@@ -140,6 +140,15 @@ export default function Bills() {
         rzp.open();
     };
 
+    const cancelBill = async () => {
+        const res = await api.patch(`/bills/${bill.id}/cancel`);
+        alert(res.data.message);
+        setBill(res.data.bill);
+        const fresh = await api.get("/products?limit=100");
+        setProducts(fresh.data.products);
+        await saveProductsLocally(fresh.data.products);
+    };
+
     return (
         <div className="p-6">
             <h1 className="text-2xl font-bold mb-4">Create Bill</h1>
@@ -171,6 +180,7 @@ export default function Bills() {
                                 <>
                                     <button className="bg-black text-white px-3 py-1 rounded mt-2" onClick={downloadPdf}>Download PDF</button>
                                     <button className="bg-green-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={payBill}>Pay Online</button>
+                                    <button className="bg-red-600 text-white px-3 py-1 rounded mt-2 ml-2" onClick={cancelBill}>Cancel Bill</button>
                                 </>
                                 
                             ) : (
