@@ -181,7 +181,7 @@ export default function Bills() {
             <div className="grid grid-cols-2 gap-6">
                 <div>
                     <h2 className="font-bold mb-2">Products</h2>
-                    {products.map((p) => (
+                    {[...products].sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
                         <div key={p._id} className="border p-3 mb-2 flex justify-between">
                             <span>{p.name} - Rs {p.price} (Stock: {p.stock})</span>
                             <button className="bg-black text-white px-3 rounded" onClick={() => addToCart(p)}>Add</button>
