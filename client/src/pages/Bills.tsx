@@ -3,6 +3,7 @@ import api from "../api";
 import { db } from "../db/localDb";
 import { getLocalProducts, saveProductsLocally, queueBill, syncOutbox } from "../db/sync";
 import { socket } from "../socket";
+import { calculateTotal } from "../utils/billMath";
 
 type Product = {
     _id: string;
@@ -86,7 +87,7 @@ export default function Bills() {
         });
     };
 
-    const total = cart.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+    const total = calculateTotal(cart.map((i) => ({ price: i.product.price, quantity: i.quantity})))
 
     const createBill = async () => {
         const items = cart.map((i) => ({ productId: i.product._id, quantity: i.quantity, version: i.product.version }));

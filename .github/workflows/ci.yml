@@ -66,3 +66,19 @@ jobs:
       - name: Run backend tests
         working-directory: server
         run: npm test
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: client
+        run: npm ci
+      - name: Run frontend tests
+        working-directory: client
+        run: npm test
