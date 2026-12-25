@@ -41,6 +41,7 @@ jobs:
       REDIS_HOST: localhost
       RAZORPAY_KEY_ID: rzp_test_ci_only
       RAZORpAY_KEY_SECRET: ci-only-secret
+      GEMINI_API_KEY: ci-only-gemini-key
 
     steps:
       - uses: actions/checkout@v4

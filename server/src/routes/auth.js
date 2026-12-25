@@ -25,7 +25,7 @@ const authorize = require("../middlewares/authorize");
  *       401: { description: Invalid email or password }
  */
 
-router.post("/register", register);
+router.post("/register", protect, authorize("OWNER"), register);
 router.post("/login", login);
 
 router.get("/me", protect, async (req, res) => {

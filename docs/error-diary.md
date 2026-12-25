@@ -189,3 +189,30 @@
 * **Cause in simple words:** In `src/config/redis.js`, the host was written as `"process.env.REDIS_HOST || localhost"` with quotes around the whole expression, so Redis tried to find a computer with that literal name. The health route still worked because it does not use Redis, but the products route uses Redis cache first and crashed with no fallback.
 * **Fix:** Change to `host: process.env.REDIS_HOST || "localhost",`—code outside quotes, only the fallback word inside quotes. Rebuild the Docker image with `docker compose up --build`.
 * **Lesson:** Quotes turn code into plain text. Read the error hostname carefully—if it shows your code as text, quotes are in the wrong place.
+
+---
+
+## Error 22 - `authorize is not a function` in AI route
+* **Date:** 2026-12-25
+* **Error:** `TypeError: authorize is not a function at src/routes/ai.js`, server container exits with code 1
+* **Cause in simple words:** I imported middleware with curly braces, `const { authorize } = require("../middlewares/authorize")`, but that file exports one function directly with `module.exports = authorize`. Destructuring a function gives `undefined`, and calling `undefined` as a function crashes the server. The folder name is also `middlewares` plural, not `middleware`.
+* **Fix:** Import without braces: `const protect = require("../middlewares/auth");` and `const authorize = require("../middlewares/authorize");`. Keep braces only for object exports like `const { generateDescription } = require("../controllers/aiController");`.
+* **Lesson:** `module.exports = functionName` needs import without braces. `module.exports = { functionName }` needs import with braces. Copy the import pattern from an existing working route file instead of guessing.
+
+---
+
+## Error 23 - Gemini model no longer available to new users
+* **Date:** 2026-12-25
+* **Error:** `POST /api/ai/product-description` returns `502 AI service failed`, server log shows Gemini `404: This model models/gemini-2.5-flash is no longer available to new users`
+* **Cause in simple words:** The API key was correct, but Google retired `gemini-2.5-flash` for new users. AI model names change fast, and an old model name in code breaks the feature even when everything else is correct.
+* **Fix:** Read the provider error message, it gave the replacement model. Change the URL in `src/controllers/aiController.js` to `models/gemini-3.5-flash-lite:generateContent` and rebuild with `docker compose up --build`.
+* **Lesson:** When an external API fails, read the provider's error in the server log first. It often tells the exact fix. Later, keep the model name in an environment variable so it can change without a code change.
+
+---
+
+## Error 24 - Gemini returned empty description
+* **Date:** 2026-12-25
+* **Error:** `POST /api/ai/product-description` returns `502 AI returned empty description` even though Gemini accepted the request
+* **Cause in simple words:** The code read only the first response part, `data.candidates[0].content.parts[0].text`. The new model can send text in a later part, so the first part had no text and the description looked empty.
+* **Fix:** Join text from all parts: `const parts = data.candidates?.[0]?.content?.parts || [];` then `parts.map((part) => part.text || "").join("").trim()`. Log the full response shape if it is still empty.
+* **Lesson:** External API response shape can change between models. Parse defensively, do not assume text is always in the first part.
