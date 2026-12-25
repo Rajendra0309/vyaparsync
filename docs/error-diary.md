@@ -216,3 +216,21 @@
 * **Cause in simple words:** The code read only the first response part, `data.candidates[0].content.parts[0].text`. The new model can send text in a later part, so the first part had no text and the description looked empty.
 * **Fix:** Join text from all parts: `const parts = data.candidates?.[0]?.content?.parts || [];` then `parts.map((part) => part.text || "").join("").trim()`. Log the full response shape if it is still empty.
 * **Lesson:** External API response shape can change between models. Parse defensively, do not assume text is always in the first part.
+
+---
+
+## Error 25 - Update product gives 404 Cannot PUT
+* **Date:** 2026-12-26
+* **Error:** `PUT /api/product/<id> 404 Not Found`, response `Cannot PUT /api/product/<id>`, frontend showed generic save failed message
+* **Cause in simple words:** Frontend called singular `/product/` but backend route is plural `/products/`. Express had no matching route, so it returned default HTML 404 page with no JSON message field, and frontend generic message hid the real reason.
+* **Fix:** Change `api.put(`/product/${editingId}`)` to `api.put(`/products/${editingId}`)` in `client/src/pages/Products.tsx`. Check other calls with `grep -n '"/product' client/src/pages/Products.tsx`, all must be plural.
+* **Lesson:** Read Network tab method, status, and response first. `Cannot PUT /path` message shows exact wrong path. Compare it letter by letter with backend route file.
+
+---
+
+## Error 26 - Deleted product SKU cannot be added again
+* **Date:** 2026-12-26
+* **Error:** `E11000 duplicate key error index: sku_1 dup key: { sku: "SUGAR-1KG" }` when adding a product that was deleted earlier
+* **Cause in simple words:** Delete is soft delete, product stays in MongoDB with `isActive: false` to protect old bill history. SKU unique index still sees that inactive product, so creating same SKU again fails even though product is not visible in list.
+* **Fix:** In `createProduct`, first search by SKU. If active product exists, return `409 SKU already exists`. If inactive product exists, reactivate it with new values and `isActive: true`. Also wrap create/update in try/catch so duplicate and validation errors return clean JSON messages instead of Express HTML 500 page.
+* **Lesson:** Soft delete + unique field needs a restore path. Backend must return JSON error messages, otherwise frontend can only show generic guesses.

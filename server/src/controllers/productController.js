@@ -2,12 +2,31 @@ const Product = require("../models/Product");
 const redis = require("../config/redis");
 
 const createProduct = async (req, res) => {
-    const product = await Product.create(req.body);
-
-    const keys = await redis.keys("products:*");
-    if (keys.length) await redis.del(...keys);
-
-    res.status(201).json(product);
+    try {
+        const existing = await Product.findOne({ sku: req.body.sku?.toUpperCase() });
+        if (existing && existing.isActive) {
+            return res.status(409).json({ message: "SKU already exists, use different SKU" });
+        }
+        if (existing && !existing.isActive) {
+            const restored = await Product.findByIdAndUpdate(
+                existing._id,
+                { ...req.body, sku: existing.sku, isActive: true, $inc: { version: 1 } },
+                { new: true, runValidators: true }
+            );
+            const keys = await redis.keys("products:*");
+            if (keys.length) await redis.del(...keys);
+            return res.status(201).json(restored);
+        }
+        const product = await Product.create(req.body);
+        const keys = await redis.keys("products:*");
+        if (keys.length) await redis.del(...keys);
+        res.status(201).json(product);
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ message: "SKU already exists, use different SKU" });
+        }
+        res.status(400).json({ message: err.message });
+    }
 };
 
 const getProducts = async (req, res) => {
@@ -37,17 +56,22 @@ const getProductById = async (req, res) => {
 };
 
 const updateProduct = async (req, res) => {
-    const product = await Product.findByIdAndUpdate(
-        req.params.id,
-        { ...req.body, $inc: { version: 1 } },
-        { new: true, runValidators: true }
-    );
-    if (!product) return res.status(404).json({ message: "Product not found" });
-
-    const keys = await redis.keys("products:*");
-    if (keys.length) await redis.del(...keys);
-
-    res.json(product);
+    try {
+        const product = await Product.findByIdAndUpdate(
+            req.params.id,
+            { ...req.body, $inc: { version: 1 } },
+            { new: true, runValidators: true }
+        );
+        if (!product) return res.status(404).json({ message: "Product not found" });
+        const keys = await redis.keys("products:*");
+        if (keys.length) await redis.del(...keys);
+        res.json(product);
+    } catch (err) {
+        if (err.code === 11000) {
+            return res.status(409).json({ message: "SKU already exists, use different SKU" });
+        }
+        res.status(400).json({ message: err.message });
+    }
 };
 
 const deleteProduct = async (req, res) => {

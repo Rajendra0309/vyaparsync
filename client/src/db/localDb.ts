@@ -3,9 +3,14 @@ import Dexie, { type Table } from "dexie";
 export type LocalProduct = {
     _id: string;
     name: string;
-    price: number;
-    stock: number;
+    sku: string;
     category: string;
+    description?: string;
+    price: number;
+    costPrice: number;
+    stock: number;
+    unit: string;
+    imageUrl?: string;
     version: number;
 };
 export type OutboxItem = {
