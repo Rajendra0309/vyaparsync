@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
 
 export default function Login() {
-    const [email, setEmail] = useState<string>("raj@test.com");
-    const [password, setPassword] = useState<string>("raj12345");
+    const [email, setEmail] = useState<string>("");
+    const [password, setPassword] = useState<string>("");
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (localStorage.getItem("token")) {
+            navigate("/products", { replace: true });
+        }
+    }, [navigate]);
 
     const handleLogin = async (e: React.SubmitEvent) => {
         e.preventDefault();
