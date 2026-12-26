@@ -12,6 +12,7 @@ type Product = {
     costPrice: number;
     stock: number;
     unit: string;
+    imageUrl?: string;
 };
 
 type ProductForm = {
@@ -38,6 +39,7 @@ export default function Products() {
     const [role, setRole] = useState<string>("");
     const [aiLoading, setAiLoading] = useState<boolean>(false);
     const [message, setMessage] = useState<string>("");
+    const [imageFile, setImageFile] = useState<File | null>(null);
 
     const canEdit = role === "OWNER" || role === "ADMIN";
 
@@ -105,12 +107,27 @@ export default function Products() {
             unit: form.unit.trim() || "pcs",
         };
         try {
+            let saved;
             if (editingId) {
-                await api.put(`/products/${editingId}`, payload);
+                const res = await api.put(`/products/${editingId}`, payload);
+                saved = res.data;
                 setMessage("Product updated");
             } else {
-                await api.post("/products", payload);
+                const res = await api.post("/products", payload);
+                saved = res.data;
                 setMessage("Product added");
+            }
+            if (imageFile && saved?._id) {
+                try {
+                    const formData = new FormData();
+                    formData.append("image", imageFile);
+                    await api.post(`/products/${saved._id}/image`, formData, {
+                        headers: { "Content-Type": "multipart/form-data" },
+                    });
+                    setImageFile(null);
+                } catch (imgErr: any) {
+                    setMessage(imgErr.response?.data?.message || "Product saved, but image upload failed");
+                }
             }
             setForm(emptyForm);
             setEditingId(null);
@@ -162,6 +179,17 @@ export default function Products() {
                         <input className={inputClass} type="number" min="0" step="1" placeholder="Stock *" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} required />
                     </div>
                     <textarea className={`${inputClass} mt-3`} rows={3} placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+                    <input className={`${inputClass} mt-3`} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file && file.size > 2 * 1024 * 1024) {
+                            setMessage("Image too large, maximum 2MB allowed");
+                            setImageFile(null);
+                            e.target.value = "";
+                            return;
+                        }
+                        setMessage("");
+                        setImageFile(file);
+                    }} />
                     <div className="flex flex-wrap gap-2 mt-3">
                         <button type="button" onClick={handleGenerateDescription} disabled={aiLoading} className="bg-purple-700 text-white px-4 py-2 rounded disabled:opacity-50">
                             {aiLoading ? "Generating..." : "Generate Description with AI"}
@@ -182,15 +210,23 @@ export default function Products() {
                 <input className="border p-2 rounded flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search Products..." />
                 <button className="bg-black text-white px-4 py-2 rounded" onClick={handleSearch}>Search</button>
             </div>
-
+            
             <ul>
                 {[...products].sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
                     <li key={p._id} className="border rounded p-3 mb-2 bg-white flex flex-wrap justify-between gap-2">
-                        <div>
-                            <p className="font-medium">{p.name} - Rs {p.price} - Stock: {p.stock} {p.unit}</p>
-                            <p className="text-sm text-gray-600">{p.sku} | {p.category}</p>
-                            {p.description && <p className="text-sm text-gray-700 mt-1">{p.description}</p>}
+                        <div className="flex items-center gap-3">
+                            {p.imageUrl ? (
+                                <img src={p.imageUrl} alt={p.name} className="w-16 h-16 object-cover rounded" />
+                            ) : (
+                                <div className="w-16 h-16 bg-gray-200 rounded flex items-center justify-center font-bold">V</div>
+                            )}
+                            <div>
+                                <p className="font-medium">{p.name} - Rs {p.price} - Stock: {p.stock} {p.unit}</p>
+                                <p className="text-sm text-gray-600">{p.sku} | {p.category}</p>
+                                {p.description && <p className="text-sm text-gray-700 mt-1">{p.description}</p>}
+                            </div>
                         </div>
+                        
                         {canEdit && (
                             <div className="flex gap-2 items-start">
                                 <button onClick={() => handleEdit(p)} className="bg-blue-600 text-white px-3 py-1 rounded">Edit</button>

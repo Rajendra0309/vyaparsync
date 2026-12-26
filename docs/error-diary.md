@@ -234,3 +234,12 @@
 * **Cause in simple words:** Delete is soft delete, product stays in MongoDB with `isActive: false` to protect old bill history. SKU unique index still sees that inactive product, so creating same SKU again fails even though product is not visible in list.
 * **Fix:** In `createProduct`, first search by SKU. If active product exists, return `409 SKU already exists`. If inactive product exists, reactivate it with new values and `isActive: true`. Also wrap create/update in try/catch so duplicate and validation errors return clean JSON messages instead of Express HTML 500 page.
 * **Lesson:** Soft delete + unique field needs a restore path. Backend must return JSON error messages, otherwise frontend can only show generic guesses.
+
+---
+
+## Error 27 - Large image upload gives 413 with generic message
+* **Date:** 2026-12-26
+* **Error:** `POST /api/products/<id>/image 413 Request Entity Too Large`, frontend showed generic save failed message instead of image size reason
+* **Cause in simple words:** Three layers had different limits. Nginx default body limit is 1MB, so it blocked the request before backend and returned HTML 413 with no JSON message. Multer limit is 2MB in backend, but its error happens in middleware before controller, so controller try/catch could not handle it. Frontend had no size pre-check.
+* **Fix:** Set `client_max_body_size 10m;` in `client/nginx.conf` so Nginx only blocks truly huge files. Wrap `upload.single("image")` in route with error handler returning `400 Image too large, maximum 2MB allowed` JSON. Add frontend file size pre-check on select for instant message. Rebuild Docker so new nginx.conf and JS are picked up, hard refresh to clear service worker cache.
+* **Lesson:** File upload limits exist at every layer: browser, Nginx, backend middleware. Set them in order, smallest real limit in backend with clear JSON error, larger abuse limit in Nginx, instant feedback in frontend.

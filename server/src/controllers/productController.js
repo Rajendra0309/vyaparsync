@@ -84,4 +84,22 @@ const deleteProduct = async (req, res) => {
     res.json({ message: "Product deactivated" });
 };
 
-module.exports = { createProduct, getProducts, getProductById, updateProduct, deleteProduct };
+const uploadProductImage = async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ message: "Image file is required" });
+        const imageUrl = `/uploads/${req.file.filename}`;
+        const product = await Product.findByIdAndUpdate(
+            req.params.id,
+            { imageUrl, $inc: { version: 1 } },
+            { returnDocument: "after", runValidators: true }
+        );
+        if (!product) return res.status(400).json({ message: "Product not found" });
+        const keys = await redis.keys("products:*");
+        if (keys.length) await redis.del(...keys);
+        res.json(product);
+    } catch (err) {
+        res.status(400).json({ message: err.message });
+    }
+};
+
+module.exports = { createProduct, getProducts, getProductById, updateProduct, deleteProduct, uploadProductImage };

@@ -6,12 +6,14 @@ const app = express();
 const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./config/swagger");
 const aiRoutes = require("./routes/ai");
+const path = require("path");
 
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors({ origin: ["http://localhost:5173", "http://localhost:5000"] }));
 app.use(express.json());
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use("/api/ai", aiRoutes);
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,

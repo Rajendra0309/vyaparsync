@@ -11,6 +11,7 @@ type Product = {
     price: number;
     stock: number;
     version: number;
+    imageUrl?: string;
 };
 
 type CartItem = {
@@ -183,7 +184,10 @@ export default function Bills() {
                     <h2 className="font-bold mb-2">Products</h2>
                     {[...products].sort((a, b) => a.name.localeCompare(b.name)).map((p) => (
                         <div key={p._id} className="border p-3 mb-2 flex justify-between">
-                            <span>{p.name} - Rs {p.price} (Stock: {p.stock})</span>
+                            <div className="flex items-center gap-3">
+                                {p.imageUrl && <img src={p.imageUrl} alt={p.name} className="w-12 h-12 object-cover rounded" />}
+                                <span>{p.name} - Rs {p.price} (Stock: {p.stock})</span>
+                            </div>
                             <button className="bg-black text-white px-3 rounded" onClick={() => addToCart(p)}>Add</button>
                         </div>
                     ))}

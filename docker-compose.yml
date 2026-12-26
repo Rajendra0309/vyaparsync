@@ -39,6 +39,8 @@ services:
       - postgres
       - mongo
       - redis
+    volumes:
+      - uploads_data:/app/uploads
 
   client:
     build: ./client
@@ -50,3 +52,4 @@ services:
 volumes:
   mongo_data:
   postgres_data:
+  uploads_data:
